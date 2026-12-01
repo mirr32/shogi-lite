@@ -182,6 +182,75 @@ fn kif_with_time_column() {
 }
 
 #[test]
+fn kif_reads_headers_and_time_column() {
+    // KIF files from other shogi apps carry metadata above the move table and a
+    // consumption-time column after each move. Neither should become a move.
+    let text = "# KIF形式棋譜ファイル\n開始日時：2026/12/01 10:00:00\n手合割：平手\n先手：先手太郎\n後手：後手花子\n手数----指手---------消費時間--\n   1 ７六歩(77)   ( 0:01/00:00:01)\n   2 ３四歩(33)   ( 0:02/00:00:02)\n   3 ８六歩(87)   ( 0:03/00:00:03)\n";
+    let g = read_kif(text).unwrap();
+    assert_eq!(g.len(), 3);
+    assert_eq!(g.start_position().to_sfen(), STARTPOS_SFEN);
+    assert_eq!(g.move_kif(0), "７六歩(77)");
+    assert_eq!(g.move_kif(1), "３四歩(33)");
+    assert_eq!(g.move_kif(2), "８六歩(87)");
+}
+
+#[test]
+fn kif_reads_star_comments_at_each_move() {
+    // A '*' line is a comment on the move just before it. Comments before the
+    // move table are header metadata and are not attached to any move.
+    let text = "手合割：平手\n*这是表头注释，不属于任何一手\n手数----指手---------消費時間--\n*开局第一感\n   1 ７六歩(77)\n*后手也应手\n   2 ３四歩(33)\n";
+    let g = read_kif(text).unwrap();
+    assert_eq!(g.len(), 2);
+    // read_kif attaches a '*' line to the move before it; the very first one
+    // belongs to the position before move 1 (comment_at(0)).
+    assert_eq!(g.comment_at(0), "开局第一感");
+    assert_eq!(g.comment_at(1), "后手也应手");
+}
+
+#[test]
+fn kif_reads_main_line_only_and_stops_at_variation() {
+    // 変化： begins a variation. read_kif keeps only the main line up to it.
+    let text = "手合割：平手\n手数----指手---------消費時間--\n   1 ７六歩(77)\n   2 ３四歩(33)\n変化：3手\n   3 ２六歩(27)\n   4 ８四歩(83)\n";
+    let g = read_kif(text).unwrap();
+    assert_eq!(g.len(), 2);
+    assert_eq!(g.move_kif(0), "７六歩(77)");
+    assert_eq!(g.move_kif(1), "３四歩(33)");
+}
+
+#[test]
+fn kif_reads_resign_ending() {
+    let text = "手合割：平手\n手数----指手---------消費時間--\n   1 ７六歩(77)\n   2 ３四歩(33)\n   3 投了\nまで2手で後手の勝ち\n";
+    let g = read_kif(text).unwrap();
+    assert_eq!(g.len(), 2);
+    assert_eq!(
+        g.result(),
+        Some(GameResult::Resign {
+            winner: Color::White
+        })
+    );
+}
+
+#[test]
+fn kif_reads_interruption_ending_without_result() {
+    // 中断 ends the game record but declares no winner, unlike 投了.
+    let text = "手合割：平手\n手数----指手---------消費時間--\n   1 ７六歩(77)\n   2 ３四歩(33)\n   3 中断\n";
+    let g = read_kif(text).unwrap();
+    assert_eq!(g.len(), 2);
+    assert_eq!(g.result(), None);
+}
+
+#[test]
+fn kif_reads_utf8_kifu_with_bom() {
+    // .kifu is conventionally UTF-8; a UTF-8 BOM from a text editor must not
+    // break the header detection (the board position is written in BOD form).
+    let text = "\u{feff}手合割：平手\n先手：先手太郎\n後手：後手花子\n手数----指手---------消費時間--\n   1 ７六歩(77)\n   2 ３四歩(33)\n";
+    let g = read_kif(text).unwrap();
+    assert_eq!(g.len(), 2);
+    assert_eq!(g.start_position().to_sfen(), STARTPOS_SFEN);
+    assert_eq!(g.move_kif(0), "７六歩(77)");
+}
+
+#[test]
 fn undo_redo_and_branch() {
     let mut g = Game::default();
     g.play(usi("7g7f")).unwrap();
