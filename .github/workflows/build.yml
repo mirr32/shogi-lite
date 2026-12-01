@@ -1,0 +1,58 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test (rules)
+        run: cargo test --release -- --include-ignored
+      - name: Clippy
+        run: cargo clippy --release --all-targets -- -D warnings
+      - name: Build exe
+        run: cargo build --release
+      - name: Report size
+        shell: pwsh
+        run: |
+          $f = Get-Item target/release/shogi-lite.exe
+          "exe size: {0:N0} bytes ({1:N0} KB)" -f $f.Length, ($f.Length / 1KB) | Tee-Object -FilePath size.txt
+          Get-Content size.txt >> $env:GITHUB_STEP_SUMMARY
+      - name: Smoke test (起動して 2 秒後に終了できるか)
+        shell: pwsh
+        run: |
+          $p = Start-Process target/release/shogi-lite.exe -PassThru
+          Start-Sleep -Seconds 2
+          if ($p.HasExited) { throw "起動直後に終了しました (exit $($p.ExitCode))" }
+          $p.Refresh()
+          "working set: {0:N0} KB" -f ($p.WorkingSet64 / 1KB) | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+          # ダイアログを出さないメニュー操作を送り、落ちないことを確かめる
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class W {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+            [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+          }
+          "@
+          $p.Refresh()
+          $h = $p.MainWindowHandle
+          if ($h -eq [IntPtr]::Zero) { $h = [W]::FindWindow("ShogiLiteWindow", $null) }
+          if ($h -eq [IntPtr]::Zero) { throw "ウィンドウが見つかりません" }
+          "window handle: $h"
+          # 進む / 戻す / 最後へ / 最初へ / 反転 / 局面をコピー / 始め方をコピー
+          foreach ($id in 205, 205, 204, 207, 206, 303, 303, 201, 203, 205) {
+            [W]::SendMessage($h, 0x111, [IntPtr]$id, [IntPtr]::Zero) | Out-Null
+            Start-Sleep -Milliseconds 200
+            if ($p.HasExited) { throw "コマンド $id の後に終了しました (exit $($p.ExitCode))" }
+          }
+          Stop-Process -Id $p.Id
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shogi-lite-windows-x64
+          path: target/release/shogi-lite.exe

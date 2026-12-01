@@ -226,3 +226,21 @@ fn perft_complex_position() {
     assert_eq!(perft(&p, 1), 207);
     assert_eq!(perft(&p, 2), 28684);
 }
+
+#[test]
+fn comments_from_reply_and_kif() {
+    let mut g = Game::default();
+    g.play(usi("7g7f")).unwrap();
+    g.play_text("角道を開ける自然な手です。\n候補は 3c3d と 8c8d。\n\n**指し手:** 3c3d").unwrap();
+    assert_eq!(g.comment(), "角道を開ける自然な手です。\n候補は 3c3d と 8c8d。");
+    g.undo();
+    assert_eq!(g.comment(), "");
+    g.append_comment("相談の返答");
+    let text = write_kif(&g, &KifHeader::default());
+    g.redo();
+    let text_all = write_kif(&g, &KifHeader::default());
+    assert!(text.contains("   1 ７六歩(77)\n*相談の返答\n"), "{text}");
+    let g2 = read_kif(&text_all).unwrap();
+    assert_eq!(g2.comment_at(1), "相談の返答");
+    assert_eq!(g2.comment_at(2), "角道を開ける自然な手です。\n候補は 3c3d と 8c8d。");
+}

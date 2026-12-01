@@ -31,8 +31,10 @@ pub fn write_kif(game: &Game, header: &KifHeader) -> String {
     s.push_str(&format!("後手：{}\n", header.white_name.as_deref().unwrap_or("")));
     s.push_str("手数----指手---------消費時間--\n");
     let n = game.cursor();
+    push_comment(&mut s, game.comment_at(0));
     for i in 0..n {
         s.push_str(&format!("{:>4} {}\n", i + 1, game.move_kif(i)));
+        push_comment(&mut s, game.comment_at(i + 1));
     }
     match game.result() {
         Some(GameResult::Resign { winner }) => {
@@ -56,6 +58,15 @@ pub fn write_kif(game: &Game, header: &KifHeader) -> String {
     s
 }
 
+/// コメントを KIF の「*」行として書く
+fn push_comment(s: &mut String, comment: &str) {
+    for line in comment.lines() {
+        s.push('*');
+        s.push_str(line);
+        s.push('\n');
+    }
+}
+
 /// KIF を読み込む。平手と局面図(BOD)つきの棋譜に対応。
 pub fn read_kif(text: &str) -> Result<Game, String> {
     let text = text.trim_start_matches('\u{feff}');
@@ -68,7 +79,18 @@ pub fn read_kif(text: &str) -> Result<Game, String> {
             in_moves = true;
             continue;
         }
-        if line.starts_with('#') || line.starts_with('*') || line.is_empty() {
+        if let Some(c) = raw.trim_start().strip_prefix('*') {
+            if in_moves {
+                let mut cur = game.comment().to_string();
+                if !cur.is_empty() {
+                    cur.push('\n');
+                }
+                cur.push_str(c);
+                game.set_comment(&cur);
+            }
+            continue;
+        }
+        if line.starts_with('#') || line.is_empty() {
             continue;
         }
         if line.starts_with("変化：") {
@@ -104,7 +126,7 @@ fn strip_time(body: &str) -> &str {
     // 指し手の後ろにある空白以降(消費時間など)を落とす。
     // 「同　歩(76)」の全角空白は残す。
     let b = body.trim_end();
-    match b.find(|c: char| c == ' ' || c == '\t') {
+    match b.find([' ', '\t']) {
         Some(p) => &b[..p],
         None => b,
     }
@@ -174,7 +196,7 @@ fn crate_piece(c: char) -> Option<(PieceKind, usize)> {
 }
 
 fn kanji_to_number(s: &str) -> Option<u8> {
-    let d = |c: char| KANJI_DIGITS.iter().position(|k| k.chars().next() == Some(c)).map(|v| v as u8);
+    let d = |c: char| KANJI_DIGITS.iter().position(|k| k.starts_with(c)).map(|v| v as u8);
     let cs: Vec<char> = s.chars().collect();
     match cs.as_slice() {
         [a] if *a == '十' => Some(10),

@@ -34,6 +34,8 @@ pub struct Game {
     /// positions[i] は i 手指した後の局面
     positions: Vec<Position>,
     moves: Vec<Move>,
+    /// comments[i] は positions[i] に付いたコメント(i 手目の指し手への感想など)
+    comments: Vec<String>,
     /// 今表示している手数(0..=moves.len())
     cursor: usize,
     resigned: Option<Color>,
@@ -47,7 +49,7 @@ impl Default for Game {
 
 impl Game {
     pub fn new(start: Position) -> Game {
-        Game { positions: vec![start], moves: Vec::new(), cursor: 0, resigned: None }
+        Game { positions: vec![start], moves: Vec::new(), comments: vec![String::new()], cursor: 0, resigned: None }
     }
 
     pub fn position(&self) -> &Position {
@@ -84,18 +86,41 @@ impl Game {
         let next = self.position().play(m)?;
         self.moves.truncate(self.cursor);
         self.positions.truncate(self.cursor + 1);
+        self.comments.truncate(self.cursor + 1);
         self.moves.push(m);
         self.positions.push(next);
+        self.comments.push(String::new());
         self.cursor += 1;
         self.resigned = None;
         Ok(())
     }
 
-    /// Claude の返答などから指し手を取り出して指す
+    /// Claude の返答などから指し手を取り出して指す。
+    /// 返答のうち指し手の行以外は、指した後の局面のコメントとして残す。
     pub fn play_text(&mut self, text: &str) -> Result<Move, String> {
         let m = extract_move(self.position(), text, self.last_to())?;
         self.play(m).map_err(|e| e.to_string())?;
+        self.set_comment(&strip_move_line(text));
         Ok(m)
+    }
+
+    /// 今の局面のコメント
+    pub fn comment(&self) -> &str {
+        &self.comments[self.cursor]
+    }
+    pub fn comment_at(&self, i: usize) -> &str {
+        self.comments.get(i).map_or("", |s| s.as_str())
+    }
+    pub fn set_comment(&mut self, text: &str) {
+        self.comments[self.cursor] = text.trim().to_string();
+    }
+    /// 今の局面のコメントに追記する(相談の返答など)
+    pub fn append_comment(&mut self, text: &str) {
+        let c = &mut self.comments[self.cursor];
+        if !c.is_empty() {
+            c.push_str("\n\n");
+        }
+        c.push_str(text.trim());
     }
 
     pub fn undo(&mut self) -> bool {
@@ -123,6 +148,7 @@ impl Game {
     pub fn resign(&mut self) {
         self.moves.truncate(self.cursor);
         self.positions.truncate(self.cursor + 1);
+        self.comments.truncate(self.cursor + 1);
         self.resigned = Some(self.position().side_to_move());
     }
 
@@ -193,4 +219,20 @@ impl Game {
         }
         s
     }
+}
+
+/// 返答から「指し手: …」の行を取り除いた本文
+pub fn strip_move_line(text: &str) -> String {
+    let keep: Vec<&str> = text
+        .lines()
+        .filter(|l| {
+            let t = l.trim().trim_start_matches(['#', '*', '-', '>', ' ']);
+            !["指し手", "着手"].iter().any(|k| {
+                t.strip_prefix(k)
+                    .map(|r| r.trim_start_matches(['*', ' ']).starts_with([':', '：']))
+                    .unwrap_or(false)
+            })
+        })
+        .collect();
+    keep.join("\n").trim().to_string()
 }

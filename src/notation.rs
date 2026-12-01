@@ -123,7 +123,7 @@ pub fn parse_ja_move(pos: &Position, text: &str, last_to: Option<Square>) -> Res
                 !is_drop
                     && pos.piece_at(from).map(|p| p.kind) == Some(kind)
                     && pr == promote
-                    && from_hint.map_or(true, |h| h == from)
+                    && from_hint.is_none_or(|h| h == from)
             }
             Move::Drop { kind: k, .. } => k == kind && from_hint.is_none() && !promote,
         })
@@ -223,4 +223,16 @@ pub fn extract_move(pos: &Position, reply: &str, last_to: Option<Square>) -> Res
         return parse_ja_move(pos, trimmed, last_to);
     }
     Err("指し手が見つかりません。「指し手: 7g7f」の形の行を含めてください".into())
+}
+
+/// 「指し手: …」の行があるか
+pub fn has_move_line(text: &str) -> bool {
+    text.lines().any(|line| {
+        let l = line.trim().trim_start_matches(['#', '*', '-', '>', ' ']);
+        ["指し手", "着手", "move", "Move", "MOVE"].iter().any(|k| {
+            l.strip_prefix(k)
+                .map(|r| r.trim_start_matches(['*', ' ']).starts_with([':', '：']))
+                .unwrap_or(false)
+        })
+    })
 }
