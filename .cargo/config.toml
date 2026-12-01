@@ -1,0 +1,10 @@
+# Windows(MSVC)では C ランタイムを静的リンクし、VC++ 再頒布パッケージの入っていない PC でも
+# exe 単体で起動できるようにする(vcruntime140.dll などに依存しない)。
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.i686-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

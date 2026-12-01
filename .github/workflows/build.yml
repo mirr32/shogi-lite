@@ -23,6 +23,15 @@ jobs:
           $f = Get-Item target/release/shogi-lite.exe
           "exe size: {0:N0} bytes ({1:N0} KB)" -f $f.Length, ($f.Length / 1KB) | Tee-Object -FilePath size.txt
           Get-Content size.txt >> $env:GITHUB_STEP_SUMMARY
+      - name: Check that the exe has no VC++ runtime dependency (crt-static)
+        shell: pwsh
+        run: |
+          $bytes = [IO.File]::ReadAllBytes("target/release/shogi-lite.exe")
+          $text = [Text.Encoding]::ASCII.GetString($bytes)
+          foreach ($dll in 'VCRUNTIME140.dll', 'api-ms-win-crt-') {
+            if ($text.IndexOf($dll, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "$dll に依存しています" }
+          }
+          "VC++ ランタイム非依存: OK" >> $env:GITHUB_STEP_SUMMARY
       - name: Smoke test (起動して 2 秒後に終了できるか)
         shell: pwsh
         run: |

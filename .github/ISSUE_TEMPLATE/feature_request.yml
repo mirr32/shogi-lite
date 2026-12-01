@@ -1,0 +1,23 @@
+name: 要望 / Feature request
+description: 新しい機能や改善のアイデア
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 困っていること / Problem
+      description: 何をしようとして、どこが不便だったか
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: こうなるとうれしい / Proposed solution
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: ほかに考えた方法 / Alternatives
+  - type: markdown
+    attributes:
+      value: |
+        このアプリは exe の小ささ・起動の速さ・省メモリを重視しています。大きな依存を増やす案は採用が難しいことがあります。

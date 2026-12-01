@@ -1,0 +1,43 @@
+name: バグ報告 / Bug report
+description: 動作がおかしい、落ちる、反則判定が間違っている など
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 何が起きたか / What happened
+      description: 期待した動作と、実際の動作を書いてください
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現手順 / Steps to reproduce
+      placeholder: |
+        1. 新規対局
+        2. 7六歩、3四歩、…
+        3. 「指し手を貼り付け」で …
+    validations:
+      required: true
+  - type: textarea
+    id: position
+    attributes:
+      label: 局面・棋譜 / Position or game record
+      description: 「局面をコピー」(Ctrl+C)の結果、SFEN、または KIF を貼ってください
+      render: text
+  - type: textarea
+    id: reply
+    attributes:
+      label: AI の返答(指し手の読み取りに関するバグの場合) / AI reply
+      description: 貼り付けたチャットの返答をそのまま貼ってください
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: バージョン / Version
+      placeholder: v0.1.0 / コミット ID
+  - type: input
+    id: os
+    attributes:
+      label: Windows のバージョン / Windows version
+      placeholder: Windows 11 24H2

@@ -1,0 +1,40 @@
+name: release
+
+# v0.1.0 のようなタグを push すると、Windows 用 exe を zip にして GitHub Releases に公開する
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test (rules)
+        run: cargo test --release -- --include-ignored
+      - name: Build exe
+        run: cargo build --release
+      - name: Check that the exe has no VC++ runtime dependency
+        shell: pwsh
+        run: |
+          $bytes = [IO.File]::ReadAllBytes("target/release/shogi-lite.exe")
+          $text = [Text.Encoding]::ASCII.GetString($bytes)
+          foreach ($dll in 'VCRUNTIME140.dll', 'api-ms-win-crt-') {
+            if ($text.IndexOf($dll, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "$dll に依存しています" }
+          }
+      - name: Package
+        shell: pwsh
+        run: |
+          $name = "shogi-lite-${{ github.ref_name }}-windows-x64"
+          New-Item -ItemType Directory $name | Out-Null
+          Copy-Item target/release/shogi-lite.exe, README.md, LICENSE-MIT, LICENSE-APACHE, THIRD-PARTY-NOTICES.txt $name
+          Compress-Archive -Path $name/* -DestinationPath "$name.zip"
+          "ZIP=$name.zip" >> $env:GITHUB_ENV
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" "$env:ZIP" --title "${{ github.ref_name }}" --generate-notes
