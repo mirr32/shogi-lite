@@ -40,8 +40,11 @@ jobs:
             [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
           }
           "@
-          $h = [W]::FindWindow("ShogiLiteWindow", $null)
+          $p.Refresh()
+          $h = $p.MainWindowHandle
+          if ($h -eq [IntPtr]::Zero) { $h = [W]::FindWindow("ShogiLiteWindow", $null) }
           if ($h -eq [IntPtr]::Zero) { throw "ウィンドウが見つかりません" }
+          "window handle: $h"
           # 進む / 戻す / 最後へ / 最初へ / 反転 / 局面をコピー / 始め方をコピー
           foreach ($id in 205, 205, 204, 207, 206, 303, 303, 201, 203, 205) {
             [W]::SendMessage($h, 0x111, [IntPtr]$id, [IntPtr]::Zero) | Out-Null
