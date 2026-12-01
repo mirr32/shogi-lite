@@ -85,6 +85,10 @@ cargo test --release -- --ignored   # 時間のかかる合法手生成の検証
 | `src/prompt.rs` | チャットに貼る局面テキスト |
 | `src/gui.rs` | Windows の画面 |
 
+## 今後の展望
+
+積極コメントモード(自分の指し手を毎手しっかり講評してもらう)、AI への質問入力欄、定跡指南モード(戦法を選んで組み方を教えてもらう)、クリップボード監視、コピペなしの連携などを予定しています。詳しくは [ROADMAP.md](ROADMAP.md) を見てください。
+
 ## 貢献
 
 Issue や Pull Request を歓迎します。バグ報告・要望は [Issues](https://github.com/mirr32/shogi-lite/issues) から、コードの変更は [CONTRIBUTING.md](CONTRIBUTING.md) を読んでからお願いします。
@@ -107,6 +111,6 @@ Issue や Pull Request を歓迎します。バグ報告・要望は [Issues](ht
 - Workflow: make your move → the position (diagram, SFEN, legal moves) is copied to the clipboard → paste it into the chat → copy the whole reply → press Ctrl+V in the app.
 - Saves and loads KIF. Even-game (hirate) only.
 
-Download the zip from [Releases](https://github.com/mirr32/shogi-lite/releases). Build with `cargo build --release`; the rules library is platform-independent and tested with `cargo test` on any OS. Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) (Japanese, but English issues and PRs are fine).
+Download the zip from [Releases](https://github.com/mirr32/shogi-lite/releases). Build with `cargo build --release`; the rules library is platform-independent and tested with `cargo test` on any OS. Planned features (detailed move-by-move coaching mode, a question box, an opening-guide mode, clipboard watching, copy-paste-free integration) are listed in [ROADMAP.md](ROADMAP.md). Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) (Japanese, but English issues and PRs are fine).
 
 Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE) at your option. Not affiliated with Anthropic; "Claude" is a trademark of Anthropic.
