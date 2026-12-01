@@ -224,3 +224,15 @@ pub fn extract_move(pos: &Position, reply: &str, last_to: Option<Square>) -> Res
     }
     Err("指し手が見つかりません。「指し手: 7g7f」の形の行を含めてください".into())
 }
+
+/// 「指し手: …」の行があるか
+pub fn has_move_line(text: &str) -> bool {
+    text.lines().any(|line| {
+        let l = line.trim().trim_start_matches(['#', '*', '-', '>', ' ']);
+        ["指し手", "着手", "move", "Move", "MOVE"].iter().any(|k| {
+            l.strip_prefix(k)
+                .map(|r| r.trim_start_matches(['*', ' ']).starts_with([':', '：']))
+                .unwrap_or(false)
+        })
+    })
+}

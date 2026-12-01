@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 
 use shogi::kif::{read_kif, write_kif, KifHeader};
-use shogi::notation::move_to_ja;
+use shogi::notation::{has_move_line, move_to_ja};
 use shogi::prompt::{chat_text, intro_text};
 use shogi::types::HAND_KINDS;
 use shogi::{Color, Game, Move, PieceKind, Position, Square};
@@ -80,6 +80,8 @@ struct App {
     dpi: u32,
     ui_font: HFONT,
     buttons: Vec<HWND>,
+    comment_edit: HWND,
+    shown_comment: String,
     menu: HMENU,
     start_time: String,
 }
@@ -113,6 +115,8 @@ struct Layout {
     bottom_hand: (i32, i32),
     hand_w: i32,
     row_h: i32,
+    /// コメント欄(見出しを含む)
+    panel: RECT,
     status_y: i32,
     status_h: i32,
     buttons_y: i32,
@@ -132,7 +136,10 @@ impl App {
         let m = self.scale(10);
         let button_h = self.scale(36);
         let status_h = self.scale(48);
-        let avail_w = (w - 2 * m).max(100);
+        // 右側にコメント欄
+        let pw = (w * 30 / 100).clamp(self.scale(220), self.scale(400));
+        let panel = RECT { left: w - m - pw, top: m, right: w - m, bottom: h - m };
+        let avail_w = (w - 3 * m - pw).max(100);
         let avail_h = (h - 3 * m - button_h - status_h).max(100);
         // 横: 持ち駒 1.6 + 盤 9 + 段の数字 0.5 + 持ち駒 1.6、縦: 筋の数字 0.5 + 盤 9
         let sq = ((avail_w * 10 / 127).min(avail_h * 10 / 95)).max(16);
@@ -151,11 +158,12 @@ impl App {
             bottom_hand: (bx + 9 * sq + sq / 2 + sq / 10, board_bottom - 8 * row_h),
             hand_w,
             row_h,
+            panel,
             status_y: board_bottom + m,
             status_h,
             buttons_y: board_bottom + 2 * m + status_h,
             button_h,
-            width: w,
+            width: avail_w + 2 * m,
         }
     }
 
@@ -249,6 +257,14 @@ impl App {
             self.status = "クリップボードに文字がありません".into();
             return;
         };
+        // 自分の番に貼った相談の返答は、指さずにコメント欄へ
+        let users_turn = self.game.position().side_to_move() != self.claude;
+        let single_line = text.trim().lines().count() <= 1;
+        if users_turn && !single_line && !has_move_line(&text) {
+            self.game.append_comment(&text);
+            self.status = "相談の返答をコメント欄に表示しました。あなたの番です".into();
+            return;
+        }
         let before = self.game.position().clone();
         let last_to = self.game.last_to();
         match self.game.play_text(&text) {
@@ -404,6 +420,24 @@ impl App {
         for (i, &b) in self.buttons.iter().enumerate() {
             unsafe { MoveWindow(b, x0 + i as i32 * (bw + m), l.buttons_y, bw, l.button_h, 1) };
         }
+        let head = self.scale(28);
+        let p = l.panel;
+        unsafe { MoveWindow(self.comment_edit, p.left, p.top + head, p.right - p.left, p.bottom - p.top - head, 1) };
+    }
+
+    /// コメント欄を今の局面のコメントに合わせる
+    fn sync_comment(&mut self) {
+        let c = self.game.comment();
+        let text = if c.is_empty() {
+            "(この局面のコメントはまだありません。Claude の返答を「指し手を貼り付け」すると、指し手以外の部分がここに表示されます)".to_string()
+        } else {
+            c.to_string()
+        };
+        if text != self.shown_comment {
+            let w = wide(&text.replace('\n', "\r\n"));
+            unsafe { SetWindowTextW(self.comment_edit, w.as_ptr()) };
+            self.shown_comment = text;
+        }
     }
 
     fn recreate_font(&mut self) {
@@ -412,7 +446,7 @@ impl App {
                 DeleteObject(self.ui_font);
             }
             self.ui_font = make_font(-self.scale(14), 0, 400, "Yu Gothic UI");
-            for &b in &self.buttons {
+            for &b in self.buttons.iter().chain(std::iter::once(&self.comment_edit)) {
                 SendMessageW(b, WM_SETFONT, self.ui_font as usize, 1);
             }
         }
@@ -558,6 +592,15 @@ impl App {
             let rc2 = RECT { left: 0, top: l.status_y + half, right: l.width, bottom: l.status_y + l.status_h };
             draw_text(hdc, &self.status, rc2);
 
+            // コメント欄の見出し
+            SelectObject(hdc, ui);
+            SetTextColor(hdc, C_TEXT);
+            let p = l.panel;
+            let head = RECT { left: p.left, top: p.top, right: p.right, bottom: p.top + self.scale(28) };
+            let mut head_l = head;
+            let w: Vec<u16> = "コメント".encode_utf16().collect();
+            DrawTextW(hdc, w.as_ptr(), w.len() as i32, &mut head_l, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+
             SelectObject(hdc, old_font);
             SelectObject(hdc, old_pen);
             for f in [small, font_up, font_down, ui, small_up, small_down, font_msg] {
@@ -595,6 +638,9 @@ unsafe fn fill(hdc: HDC, rc: &RECT, color: COLORREF) {
 }
 
 unsafe fn draw_text(hdc: HDC, s: &str, mut rc: RECT) {
+    if s.is_empty() {
+        return;
+    }
     let w: Vec<u16> = s.encode_utf16().collect();
     DrawTextW(hdc, w.as_ptr(), w.len() as i32, &mut rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 }
@@ -865,7 +911,7 @@ fn on_command(hwnd: HWND, id: u16) {
                 a.status = if a.game.cursor() < a.game.len() {
                     "途中の局面です。ここから指すと、先の手順は消えます".into()
                 } else {
-                    String::new()
+                    "最新の局面です".into()
                 };
             });
         }
@@ -902,7 +948,10 @@ fn on_command(hwnd: HWND, id: u16) {
         }
         _ => return,
     }
-    with_app(|a| a.relayout_buttons());
+    with_app(|a| {
+        a.relayout_buttons();
+        a.sync_comment();
+    });
     unsafe { InvalidateRect(hwnd, null(), 0) };
 }
 
@@ -943,6 +992,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                     }
                 });
             }
+            with_app(|a| a.sync_comment());
             InvalidateRect(hwnd, null(), 0);
             0
         }
@@ -1058,6 +1108,10 @@ fn accelerators() -> HACCEL {
 
 pub fn run() {
     unsafe {
+        // パニック時は黙って落ちずに、場所を表示する(報告用)
+        std::panic::set_hook(Box::new(|info| {
+            message_box(null_mut(), &format!("内部エラーのため終了します。\n\n{info}"), MB_OK | MB_ICONERROR);
+        }));
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let hinst = GetModuleHandleW(null());
         let class = wide("ShogiLiteWindow");
@@ -1116,6 +1170,22 @@ pub fn run() {
             buttons.push(b);
         }
 
+        let edit_class = wide("EDIT");
+        let comment_edit = CreateWindowExW(
+            WS_EX_CLIENTEDGE,
+            edit_class.as_ptr(),
+            null(),
+            WS_CHILD | WS_VISIBLE | WS_VSCROLL | (ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL) as u32,
+            0,
+            0,
+            10,
+            10,
+            hwnd,
+            null_mut(),
+            hinst,
+            null(),
+        );
+
         let mut app = App {
             hwnd,
             game: Game::default(),
@@ -1127,6 +1197,8 @@ pub fn run() {
             dpi,
             ui_font: null_mut(),
             buttons,
+            comment_edit,
+            shown_comment: String::new(),
             menu,
             start_time: String::new(),
         };
@@ -1135,6 +1207,7 @@ pub fn run() {
         app.recreate_font();
         app.update_menu_checks();
         app.relayout_buttons();
+        app.sync_comment();
         APP.with(|a| *a.borrow_mut() = Some(app));
 
         ShowWindow(hwnd, SW_SHOW);
