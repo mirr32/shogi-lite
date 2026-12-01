@@ -1,0 +1,21 @@
+[package]
+name = "shogi-lite"
+version = "0.1.0"
+edition = "2021"
+description = "Claude とチャットで相談しながら指すための、Windows 向け最軽量の将棋盤"
+license = "MIT"
+
+[lib]
+name = "shogi"
+path = "src/lib.rs"
+
+[[bin]]
+name = "shogi-lite"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
