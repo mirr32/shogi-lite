@@ -241,6 +241,10 @@ impl App {
     }
 
     fn paste_move(&mut self) {
+        if self.game.result().is_some() {
+            self.status = "対局は終わっています。「新規対局」か「戻す」を使ってください".into();
+            return;
+        }
         let Some(text) = get_clipboard(self.hwnd) else {
             self.status = "クリップボードに文字がありません".into();
             return;
