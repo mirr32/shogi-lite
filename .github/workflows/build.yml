@@ -31,6 +31,23 @@ jobs:
           if ($p.HasExited) { throw "起動直後に終了しました (exit $($p.ExitCode))" }
           $p.Refresh()
           "working set: {0:N0} KB" -f ($p.WorkingSet64 / 1KB) | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+          # ダイアログを出さないメニュー操作を送り、落ちないことを確かめる
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class W {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+            [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+          }
+          "@
+          $h = [W]::FindWindow("ShogiLiteWindow", $null)
+          if ($h -eq [IntPtr]::Zero) { throw "ウィンドウが見つかりません" }
+          # 進む / 戻す / 最後へ / 最初へ / 反転 / 局面をコピー / 始め方をコピー
+          foreach ($id in 205, 205, 204, 207, 206, 303, 303, 201, 203, 205) {
+            [W]::SendMessage($h, 0x111, [IntPtr]$id, [IntPtr]::Zero) | Out-Null
+            Start-Sleep -Milliseconds 200
+            if ($p.HasExited) { throw "コマンド $id の後に終了しました (exit $($p.ExitCode))" }
+          }
           Stop-Process -Id $p.Id
       - uses: actions/upload-artifact@v4
         with:
