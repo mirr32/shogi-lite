@@ -123,7 +123,7 @@ pub fn parse_ja_move(pos: &Position, text: &str, last_to: Option<Square>) -> Res
                 !is_drop
                     && pos.piece_at(from).map(|p| p.kind) == Some(kind)
                     && pr == promote
-                    && from_hint.map_or(true, |h| h == from)
+                    && from_hint.is_none_or(|h| h == from)
             }
             Move::Drop { kind: k, .. } => k == kind && from_hint.is_none() && !promote,
         })

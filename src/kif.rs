@@ -104,7 +104,7 @@ fn strip_time(body: &str) -> &str {
     // 指し手の後ろにある空白以降(消費時間など)を落とす。
     // 「同　歩(76)」の全角空白は残す。
     let b = body.trim_end();
-    match b.find(|c: char| c == ' ' || c == '\t') {
+    match b.find([' ', '\t']) {
         Some(p) => &b[..p],
         None => b,
     }
@@ -174,7 +174,7 @@ fn crate_piece(c: char) -> Option<(PieceKind, usize)> {
 }
 
 fn kanji_to_number(s: &str) -> Option<u8> {
-    let d = |c: char| KANJI_DIGITS.iter().position(|k| k.chars().next() == Some(c)).map(|v| v as u8);
+    let d = |c: char| KANJI_DIGITS.iter().position(|k| k.starts_with(c)).map(|v| v as u8);
     let cs: Vec<char> = s.chars().collect();
     match cs.as_slice() {
         [a] if *a == '十' => Some(10),

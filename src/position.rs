@@ -63,7 +63,9 @@ const ORTHO: [(i8, i8); 4] = [(0, -1), (-1, 0), (1, 0), (0, 1)];
 const LANCE_DIR: [(i8, i8); 1] = [(0, -1)];
 
 /// 駒の動き(先手から見た向き)。(1歩ずつの移動, 走る方向)
-fn movement(kind: PieceKind) -> (&'static [(i8, i8)], &'static [(i8, i8)]) {
+type Dirs = &'static [(i8, i8)];
+
+fn movement(kind: PieceKind) -> (Dirs, Dirs) {
     use PieceKind::*;
     match kind {
         Pawn => (&PAWN_STEPS, &[]),
@@ -214,7 +216,7 @@ impl Position {
             for &d in steps {
                 let (df, dr) = orient(us, d);
                 if let Some(to) = from.offset(df, dr) {
-                    if self.piece_at(to).map_or(true, |q| q.color != us) {
+                    if self.piece_at(to).is_none_or(|q| q.color != us) {
                         push_to(to, out);
                     }
                 }
