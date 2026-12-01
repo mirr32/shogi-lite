@@ -64,7 +64,7 @@ cargo build --release
 ```
 
 `target/release/shogi-lite.exe` ができます。C ランタイムは静的リンクしている(`.cargo/config.toml`)ので、exe 単体で動きます。
-GitHub Actions でも PR ごとに Windows 用 exe を作っています。`v0.1.0` のようなタグを push すると、zip が [Releases](https://github.com/mirr32/shogi-lite/releases) に公開されます。
+GitHub Actions でも PR ごとに Windows 用 exe を作っています。`v0.1.0` のようなタグを push するか、GitHub の画面でリリースを公開すると、exe の zip が [Releases](https://github.com/mirr32/shogi-lite/releases) に添付されます。
 
 ルール部分(`src/` の `gui.rs` 以外)は OS に依存しないので、Linux や macOS でもテストできます。
 
